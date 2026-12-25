@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ניהול דמו — שומר כפר כמא</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #172033;
+      --muted: #475569;
+      --accent: #0f766e;
+      --danger: #dc2626;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Rubik', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+    }
+    header {
+      background: var(--card);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 6px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 0.78rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .pill.live { background: #dcfce7; color: #166534; }
+    .pill.err { background: #fee2e2; color: #991b1b; }
+    .pill.back { background: #ccfbf1; color: #115e59; }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 18px 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 0 0 12px;
+    }
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    button {
+      font-family: inherit;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: #eef2f7;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.accent { background: var(--accent); color: #fff; }
+    button.warn { background: var(--warn); color: #fff; }
+    button.danger { background: var(--danger); color: #fff; }
+    button.sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 10px; }
+    .status-msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: none;
+    }
+    .status-msg.show { display: block; }
+    .status-msg.ok { background: #dcfce7; color: #166534; }
+    .status-msg.err { background: #fee2e2; color: #991b1b; }
+    .hazard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hazard-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .hazard-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .hazard-emoji { font-size: 1.5rem; }
+    .hazard-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .epoch-info {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">⚙️ ניהול דמו — שומר כפר כמא</div>
+    <div class="header-actions">
+      <div id="sync-pill" class="pill">טוען...</div>
+      <a class="pill back" href="index.html">🗺️ חזרה למפה</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>פעולות מהירות לדמו חי</h2>
+      <p class="muted">שליטה מרכזית בסכנות ובהתראות לכל המכשירים המחוברים (Firebase REST).</p>
+      <div class="actions-grid">
+        <button class="accent" onclick="resetAllAlerts()">🔔 איפוס התראות לכל המשתמשים</button>
+        <button class="warn" onclick="seedDemoHazards()">🌱 טעינת 3 סכנות דמו</button>
+        <button class="danger" onclick="deleteAllHazards()">🗑️ מחיקת כל הסכנות</button>
+      </div>
+      <div id="epoch-info" class="epoch-info">איפוס אחרון: —</div>
+      <div id="status-msg" class="status-msg"></div>
+    </section>
+
+    <section class="card">
+      <div class="list-header">
+        <h2 style="margin:0;">סכנות פעילות במפה (<span id="hazard-count">0</span>)</h2>
+        <button class="sm" onclick="loadData()">🔄 רענן</button>
+      </div>
+      <div id="hazard-list" class="hazard-list"></div>
+    </section>
+  </main>
+
+  <script>
+    const FIREBASE_DB_URL = "https://kfar-kama-hazards-default-rtdb.europe-west1.firebasedatabase.app/";
+    const DB_BASE = FIREBASE_DB_URL ? FIREBASE_DB_URL.replace(/\/$/, "") : "";
+
+    const DEMO_SEED = {
+      "seed-dog": {
+        id: "seed-dog",
+        cat: "dog",
+        label: "כלב חופשי",
+        emoji: "🐕",
+        lat: 32.7221,
+        lng: 35.4422,
+        radius: 100
+      },
+      "seed-car": {
+        id: "seed-car",
+        cat: "car",
+        label: "רכב מהיר",
+        emoji: "🚗",
+        lat: 32.7215,
+        lng: 35.4415,
+        radius: 150
+      },
+      "seed-general": {
+        id: "seed-general",
+        cat: "general",
+        label: "סכנה כללית",
+        emoji: "⚠️",
+        lat: 32.7207,
+        lng: 35.4407,
+        radius: 120
+      }
+    };
+
+    function showStatus(text, isErr = false) {
+      const el = document.getElementById("status-msg");
+      el.textContent = text;
+      el.className = "status-msg show " + (isErr ? "err" : "ok");
+    }
+
+    function renderEpoch(epoch) {
+      const el = document.getElementById("epoch-info");
+      const num = Number(epoch);
+      if (!num) {
+        el.textContent = "איפוס אחרון: טרם בוצע";
+        return;
+      }
+      el.textContent = `איפוס אחרון: ${new Date(num).toLocaleTimeString("he-IL")} (epoch: ${num})`;
+    }
+
+    function renderList(hazardsObj) {
+      const list = document.getElementById("hazard-list");
+      const entries = hazardsObj ? Object.entries(hazardsObj) : [];
+      document.getElementById("hazard-count").textContent = entries.length;
+
+      if (!entries.length) {
+        list.innerHTML = '<div class="muted" style="margin:4px 0;">אין סכנות פעילות כרגע במפה.</div>';
+        return;
+      }
+
+      list.innerHTML = "";
+      entries.forEach(([key, h]) => {
+        const item = document.createElement("div");
+        item.className = "hazard-item";
+        const lat = Number(h.lat).toFixed(4);
+        const lng = Number(h.lng).toFixed(4);
+        item.innerHTML = `
+          <div class="hazard-info">
+            <span class="hazard-emoji">${h.emoji || "⚠️"}</span>
+            <div>
+              <div style="font-weight:700;">${h.label || h.cat || "סכנה"}</div>
+              <div class="hazard-meta">רדיוס: ${h.radius || 120} מ׳ • מיקום: ${lat}, ${lng} • מזהה: ${key}</div>
+            </div>
+          </div>
+          <button class="sm danger" type="button">🗑️ הסר</button>
+        `;
+        item.querySelector("button").onclick = () => deleteHazard(key);
+        list.appendChild(item);
+      });
+    }
+
+    async function loadData() {
+      const pill = document.getElementById("sync-pill");
+      if (!DB_BASE) {
+        pill.textContent = "מצב מקומי";
+        renderEpoch(localStorage.getItem("kfarKamaResetEpoch"));
+        renderList(null);
+        return;
+      }
+      try {
+        const [hazRes, epochRes] = await Promise.all([
+          fetch(`${DB_BASE}/hazards.json`),
+          fetch(`${DB_BASE}/meta/resetEpoch.json`)
+        ]);
+        if (!hazRes.ok) throw new Error(hazRes.status);
+        const hazardsData = await hazRes.json();
+        renderList(hazardsData);
+
+        if (epochRes.ok) {
+          const epochVal = await epochRes.json();
+          renderEpoch(epochVal);
+        }
+
+        pill.textContent = "מסונכרן (Firebase)";
+        pill.className = "pill live";
+      } catch (_) {
+        pill.textContent = "שגיאת סנכרון";
+        pill.className = "pill err";
+      }
+    }
+
+    async function resetAllAlerts() {
+      const epoch = Date.now();
+      localStorage.setItem("kfarKamaResetEpoch", String(epoch));
+      if (!DB_BASE) {
+        renderEpoch(epoch);
+        showStatus("ההתראות אופסו במצב מקומי.");
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_BASE}/meta/resetEpoch.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(epoch)
+        });
+        if (!res.ok) throw new Error(res.status);
+        renderEpoch(epoch);
+        showStatus("נשלח איפוס התראות לכל המשתמשים המחוברים!");
+      } catch (err) {
+        showStatus("שגיאה באיפוס התראות: " + err.message, true);
+      }
+    }
+
+    async function seedDemoHazards() {
+      if (!DB_BASE) {
+        showStatus("מצב מקומי — הגדר FIREBASE_DB_URL לסנכרון.", true);
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_BASE}/hazards.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(DEMO_SEED)
+        });
+        if (!res.ok) throw new Error(res.status);
+        await loadData();
+        showStatus("נטענו 3 סכנות דמו (כלב חופשי, רכב מהיר, סכנה כללית).");
+      } catch (err) {
+        showStatus("שגיאה בטעינת סכנות הדמו: " + err.message, true);
+      }
+    }
+
+    async function deleteAllHazards() {
+      if (!confirm("למחוק את כל הסכנות מהמפה?")) return;
+      if (!DB_BASE) {
+        renderList(null);
+        showStatus("כל הסכנות נמחקו במצב מקומי.");
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_BASE}/hazards.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error(res.status);
+        await loadData();
+        showStatus("כל הסכנות נמחקו מהמפה.");
+      } catch (err) {
+        showStatus("שגיאה במחיקת הסכנות: " + err.message, true);
+      }
+    }
+
+    async function deleteHazard(id) {
+      if (!DB_BASE) return;
+      try {
+        const res = await fetch(`${DB_BASE}/hazards/${encodeURIComponent(id)}.json`, {
+          method: "DELETE"
+        });
+        if (!res.ok) throw new Error(res.status);
+        await loadData();
+        showStatus(`הסכנה (${id}) הוסרה מהמפה.`);
+      } catch (err) {
+        showStatus("שגיאה בהסרת הסכנה: " + err.message, true);
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 3000);
+  </script>
+</body>
+</html>
