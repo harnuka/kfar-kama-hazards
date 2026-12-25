@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>שומר כפר כמא — מפת סכנות לילדים</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #172033;
+      --accent: #0f766e;
+      --danger: #dc2626;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Rubik', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--card);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      z-index: 500;
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 6px; }
+    .pill {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.live { background: #dcfce7; color: #166534; }
+    .pill.err { background: #fee2e2; color: #991b1b; }
+    #map { flex: 1; width: 100%; position: relative; z-index: 1; }
+    #alert-banner {
+      position: fixed;
+      top: 64px;
+      left: 12px;
+      right: 12px;
+      background: #fef2f2;
+      border: 2px solid var(--danger);
+      color: #7f1d1d;
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 900;
+      box-shadow: 0 10px 25px rgba(220,38,38,0.22);
+      font-weight: 700;
+    }
+    #alert-banner.show { display: flex; }
+    .controls {
+      background: var(--card);
+      padding: 10px 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+      z-index: 500;
+    }
+    button {
+      font-family: inherit;
+      border: none;
+      border-radius: 16px;
+      padding: 10px 6px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background: #eef2f7;
+      color: var(--ink);
+    }
+    button.primary { background: var(--danger); color: #fff; }
+    button.ride-on { background: var(--accent); color: #fff; }
+    .sheet {
+      position: fixed;
+      inset: auto 0 0 0;
+      background: var(--card);
+      border-radius: 24px 24px 0 0;
+      padding: 18px;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+      z-index: 1000;
+      display: none;
+    }
+    .sheet.open { display: block; }
+    .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .cat-btn { padding: 12px 6px; border: 2px solid transparent; }
+    .cat-btn.selected { border-color: var(--accent); background: #ccfbf1; }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    .row button { flex: 1; flex-direction: row; justify-content: center; padding: 12px; }
+    .bike-marker { font-size: 28px; text-align: center; line-height: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🚴 שומר כפר כמא</div>
+    <div id="sync-pill" class="pill">מצב מקומי</div>
+  </header>
+
+  <div id="alert-banner">
+    <span id="alert-text">זהירות! סכנה קרובה</span>
+    <button style="padding:6px 10px;font-size:0.8rem;" onclick="dismissAlert()">הבנתי</button>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="controls">
+    <button class="primary" onclick="openSheet()"><span>➕</span>דווח סכנה</button>
+    <button id="ride-btn" onclick="toggleRide()"><span>🚲</span>סימולציית רכיבה</button>
+    <button onclick="useRealGPS()"><span>📍</span>GPS שלי</button>
+    <button onclick="exportKML()"><span>🗺️</span>ייצוא KML</button>
+  </div>
+
+  <div id="report-sheet" class="sheet">
+    <div style="font-weight:800;font-size:1.1rem;">איזו סכנה ראית בכפר כמא?</div>
+    <div class="cat-grid" id="cat-grid"></div>
+    <label style="font-size:0.85rem;font-weight:700;">רדיוס התראה: <span id="rad-val">120</span> מ׳</label>
+    <input id="rad-input" type="range" min="50" max="300" step="25" value="120" style="width:100%;" oninput="document.getElementById('rad-val').textContent=this.value" />
+    <div class="row">
+      <button onclick="closeSheet()">ביטול</button>
+      <button class="primary" onclick="submitHazard()">שלח למפה</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // PASTE YOUR FIREBASE REALTIME DB URL HERE (leave empty for local-only demo):
+    // Example: "https://kfar-kama-hazards-default-rtdb.europe-west1.firebasedatabase.app"
+    const FIREBASE_DB_URL = "https://kfar-kama-hazards-default-rtdb.europe-west1.firebasedatabase.app/";
+
+    const CENTER = [32.7215, 35.4415];
+    const CATEGORIES = [
+      { id: "pothole", label: "בור בכביש", emoji: "🚧" },
+      { id: "dog", label: "כלב חופשי", emoji: "🐕" },
+      { id: "car", label: "רכב מהיר", emoji: "🚗" },
+      { id: "blind", label: "שדה ראייה", emoji: "👁️" },
+      { id: "branch", label: "מכשול בשביל", emoji: "🌿" },
+      { id: "glass", label: "זכוכית", emoji: "⚠️" }
+    ];
+
+    const ROUTE = [
+      [32.7202, 35.4398],
+      [32.7210, 35.4408],
+      [32.7216, 35.4416],
+      [32.7223, 35.4426],
+      [32.7214, 35.4435]
+    ];
+
+    let hazards = [
+      { id: "seed-1", cat: "pothole", label: "בור בכביש", emoji: "🚧", lat: 32.7215, lng: 35.4415, radius: 120 },
+      { id: "seed-2", cat: "dog", label: "כלב חופשי", emoji: "🐕", lat: 32.7222, lng: 35.4424, radius: 100 }
+    ];
+
+    let selectedCat = CATEGORIES[0];
+    let pendingLatLng = null;
+    let rideTimer = null;
+    let routeIdx = 0;
+    let gpsWatchId = null;
+    let alertedIds = new Set();
+
+    const map = L.map("map", { zoomControl: true }).setView(CENTER, 16);
+
+    const esriLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Esri", maxZoom: 19 }
+    );
+    const osmFallback = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { attribution: "OSM", maxZoom: 19 }
+    );
+
+    let tileErrors = 0;
+    esriLayer.on("tileerror", () => {
+      tileErrors++;
+      if (tileErrors > 4 && !map.hasLayer(osmFallback)) {
+        map.removeLayer(esriLayer);
+        osmFallback.addTo(map);
+      }
+    });
+    esriLayer.addTo(map);
+
+    const hazardLayer = L.layerGroup().addTo(map);
+    const bikeMarker = L.marker(CENTER, {
+      icon: L.divIcon({ className: "bike-marker", html: "🚴", iconSize: [32, 32] })
+    }).addTo(map);
+
+    function renderCats() {
+      const grid = document.getElementById("cat-grid");
+      grid.innerHTML = "";
+      CATEGORIES.forEach(c => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "cat-btn" + (c.id === selectedCat.id ? " selected" : "");
+        b.innerHTML = `<span style="font-size:1.3rem">${c.emoji}</span><span>${c.label}</span>`;
+        b.onclick = () => { selectedCat = c; renderCats(); };
+        grid.appendChild(b);
+      });
+    }
+    renderCats();
+
+    function renderHazards() {
+      hazardLayer.clearLayers();
+      hazards.forEach(h => {
+        L.circle([h.lat, h.lng], {
+          radius: h.radius || 120,
+          color: "#dc2626",
+          fillColor: "#fca5a5",
+          fillOpacity: 0.25
+        }).addTo(hazardLayer);
+        L.marker([h.lat, h.lng], {
+          icon: L.divIcon({ className: "bike-marker", html: h.emoji || "⚠️", iconSize: [28, 28] })
+        }).bindPopup(`<b>${h.emoji} ${h.label}</b><br>רדיוס: ${h.radius} מ׳`).addTo(hazardLayer);
+      });
+    }
+
+    function distanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = 740;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    function checkProximity(lat, lng) {
+      bikeMarker.setLatLng([lat, lng]);
+      hazards.forEach(h => {
+        const d = distanceMeters(lat, lng, h.lat, h.lng);
+        if (d <= (h.radius || 120) && !alertedIds.has(h.id)) {
+          alertedIds.add(h.id);
+          document.getElementById("alert-text").textContent = `${h.emoji} זהירות! ${h.label} (${Math.round(d)} מ׳)`;
+          document.getElementById("alert-banner").classList.add("show");
+          beep();
+        }
+      });
+    }
+
+    function dismissAlert() {
+      document.getElementById("alert-banner").classList.remove("show");
+    }
+
+    function openSheet() {
+      pendingLatLng = map.getCenter();
+      document.getElementById("report-sheet").classList.add("open");
+    }
+    function closeSheet() {
+      document.getElementById("report-sheet").classList.remove("open");
+    }
+
+    async function submitHazard() {
+      const radius = Number(document.getElementById("rad-input").value) || 120;
+      const item = {
+        id: "h-" + Date.now(),
+        cat: selectedCat.id,
+        label: selectedCat.label,
+        emoji: selectedCat.emoji,
+        lat: pendingLatLng.lat,
+        lng: pendingLatLng.lng,
+        radius
+      };
+      hazards.push(item);
+      renderHazards();
+      closeSheet();
+
+      if (FIREBASE_DB_URL) {
+        try {
+          await fetch(`${FIREBASE_DB_URL.replace(/\/$/, "")}/hazards/${item.id}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(item)
+          });
+        } catch (_) {}
+      }
+    }
+
+    async function syncFirebase() {
+      const pill = document.getElementById("sync-pill");
+      if (!FIREBASE_DB_URL) {
+        pill.textContent = "מצב מקומי";
+        return;
+      }
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL.replace(/\/$/, "")}/hazards.json`);
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        hazards = data ? Object.values(data) : [];
+        renderHazards();
+        pill.textContent = "מסונכרן (Firebase)";
+        pill.className = "pill live";
+      } catch (_) {
+        pill.textContent = "שגיאת סנכרון";
+        pill.className = "pill err";
+      }
+    }
+
+    function toggleRide() {
+      const btn = document.getElementById("ride-btn");
+      if (rideTimer) {
+        clearInterval(rideTimer);
+        rideTimer = null;
+        btn.classList.remove("ride-on");
+        return;
+      }
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      btn.classList.add("ride-on");
+      alertedIds.clear();
+      rideTimer = setInterval(() => {
+        const [lat, lng] = ROUTE[routeIdx % ROUTE.length];
+        routeIdx++;
+        map.panTo([lat, lng]);
+        checkProximity(lat, lng);
+      }, 1500);
+    }
+
+    function useRealGPS() {
+      if (!navigator.geolocation) return alert("הדפדפן לא תומך ב-GPS");
+      if (rideTimer) toggleRide();
+      gpsWatchId = navigator.geolocation.watchPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          map.panTo([latitude, longitude]);
+          checkProximity(latitude, longitude);
+        },
+        () => alert("אין הרשאת מיקום — בדוק HTTPS והרשאות דפדפן"),
+        { enableHighAccuracy: true }
+      );
+    }
+
+    function exportKML() {
+      const placemarks = hazards.map(h =>
+        `<Placemark><name>${h.emoji} ${h.label}</name><Point><coordinates>${h.lng},${h.lat},0</coordinates></Point></Placemark>`
+      ).join("");
+      const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${placemarks}</Document></kml>`;
+      const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kfar-kama-hazards.kml";
+      a.click();
+    }
+
+    renderHazards();
+    syncFirebase();
+    setInterval(syncFirebase, 2500);
+  </script>
+</body>
+</html>
