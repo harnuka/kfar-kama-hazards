@@ -13,6 +13,7 @@
       --bg: #f4f7fb;
       --card: #ffffff;
       --ink: #172033;
+      --muted: #475569;
       --accent: #0f766e;
       --danger: #dc2626;
       --warn: #d97706;
@@ -39,6 +40,7 @@
       z-index: 500;
     }
     .brand { font-weight: 800; font-size: 1.05rem; display: flex; align-items: center; gap: 6px; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
     .pill {
       font-size: 0.75rem;
       padding: 4px 10px;
@@ -46,10 +48,14 @@
       background: #e2e8f0;
       font-weight: 700;
       white-space: nowrap;
+      text-decoration: none;
+      color: var(--ink);
     }
     .pill.live { background: #dcfce7; color: #166534; }
     .pill.err { background: #fee2e2; color: #991b1b; }
+    .pill.admin-link { background: #e0f2fe; color: #075985; }
     #map { flex: 1; width: 100%; position: relative; z-index: 1; }
+    #map.picking { cursor: crosshair; }
     #alert-banner {
       position: fixed;
       top: 64px;
@@ -69,14 +75,50 @@
       font-weight: 700;
     }
     #alert-banner.show { display: flex; }
-    .controls {
+    .bottom-dock {
       background: var(--card);
-      padding: 10px 12px 14px;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+      z-index: 500;
+      padding: 8px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .route-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .route-bar-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .route-btn {
+      flex: 1;
+      min-width: 0;
+      flex-direction: row;
+      justify-content: center;
+      padding: 7px 10px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      color: var(--ink);
+      border: 2px solid transparent;
+      white-space: nowrap;
+    }
+    .route-btn.active {
+      background: #ccfbf1;
+      border-color: var(--accent);
+      color: #115e59;
+    }
+    .controls {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
-      z-index: 500;
     }
     button {
       font-family: inherit;
@@ -100,24 +142,51 @@
       inset: auto 0 0 0;
       background: var(--card);
       border-radius: 24px 24px 0 0;
-      padding: 18px;
+      padding: 16px 18px 18px;
       box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
       z-index: 1000;
       display: none;
     }
     .sheet.open { display: block; }
+    .pick-hint {
+      margin-top: 6px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pick-hint.picked {
+      background: #dcfce7;
+      color: #166534;
+    }
     .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
     .cat-btn { padding: 12px 6px; border: 2px solid transparent; }
     .cat-btn.selected { border-color: var(--accent); background: #ccfbf1; }
+    .cat-radius { font-size: 0.72rem; color: var(--muted); font-weight: 500; }
     .row { display: flex; gap: 8px; margin-top: 10px; }
     .row button { flex: 1; flex-direction: row; justify-content: center; padding: 12px; }
     .bike-marker { font-size: 28px; text-align: center; line-height: 1; }
+    .pending-marker {
+      font-size: 30px;
+      text-align: center;
+      line-height: 1;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">🚴 שומר כפר כמא</div>
-    <div id="sync-pill" class="pill">מצב מקומי</div>
+    <div class="header-actions">
+      <div id="sync-pill" class="pill">מצב מקומי</div>
+      <a class="pill admin-link" href="admin.html">⚙️ ניהול</a>
+    </div>
   </header>
 
   <div id="alert-banner">
@@ -127,18 +196,20 @@
 
   <div id="map"></div>
 
-  <div class="controls">
-    <button class="primary" onclick="openSheet()"><span>➕</span>דווח סכנה</button>
-    <button id="ride-btn" onclick="toggleRide()"><span>🚲</span>סימולציית רכיבה</button>
-    <button onclick="useRealGPS()"><span>📍</span>GPS שלי</button>
-    <button onclick="exportKML()"><span>🗺️</span>ייצוא KML</button>
+  <div class="bottom-dock">
+    <div class="route-bar" id="route-bar" aria-label="בחירת מסלול רכיבה"></div>
+    <div class="controls">
+      <button class="primary" onclick="openSheet()"><span>➕</span>דווח סכנה</button>
+      <button id="ride-btn" onclick="toggleRide()"><span>🚲</span>סימולציית רכיבה</button>
+      <button onclick="useRealGPS()"><span>📍</span>GPS שלי</button>
+      <button onclick="exportKML()"><span>🗺️</span>ייצוא KML</button>
+    </div>
   </div>
 
   <div id="report-sheet" class="sheet">
-    <div style="font-weight:800;font-size:1.1rem;">איזו סכנה ראית בכפר כמא?</div>
+    <div style="font-weight:800;font-size:1.08rem;">איזו סכנה ראית בכפר כמא?</div>
+    <div id="pick-hint" class="pick-hint">📍 לחץ על המפה לבחירת מיקום</div>
     <div class="cat-grid" id="cat-grid"></div>
-    <label style="font-size:0.85rem;font-weight:700;">רדיוס התראה: <span id="rad-val">120</span> מ׳</label>
-    <input id="rad-input" type="range" min="50" max="300" step="25" value="120" style="width:100%;" oninput="document.getElementById('rad-val').textContent=this.value" />
     <div class="row">
       <button onclick="closeSheet()">ביטול</button>
       <button class="primary" onclick="submitHazard()">שלח למפה</button>
@@ -150,37 +221,304 @@
     // PASTE YOUR FIREBASE REALTIME DB URL HERE (leave empty for local-only demo):
     // Example: "https://kfar-kama-hazards-default-rtdb.europe-west1.firebasedatabase.app"
     const FIREBASE_DB_URL = "https://kfar-kama-hazards-default-rtdb.europe-west1.firebasedatabase.app/";
+    const DB_BASE = FIREBASE_DB_URL ? FIREBASE_DB_URL.replace(/\/$/, "") : "";
 
     const CENTER = [32.7215, 35.4415];
     const CATEGORIES = [
-      { id: "pothole", label: "בור בכביש", emoji: "🚧" },
-      { id: "dog", label: "כלב חופשי", emoji: "🐕" },
-      { id: "car", label: "רכב מהיר", emoji: "🚗" },
-      { id: "blind", label: "שדה ראייה", emoji: "👁️" },
-      { id: "branch", label: "מכשול בשביל", emoji: "🌿" },
-      { id: "glass", label: "זכוכית", emoji: "⚠️" }
+      { id: "dog", label: "כלב חופשי", emoji: "🐕", radius: 100 },
+      { id: "car", label: "רכב מהיר", emoji: "🚗", radius: 150 },
+      { id: "general", label: "סכנה כללית", emoji: "⚠️", radius: 120 }
+    ];
+    const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+    const ROUTES = [
+      {
+        id: "route-1",
+        name: "מסלול 1: כיכר המרכז והגן",
+        points: [
+          [32.720454,35.440014],[32.72063,35.44011],[32.720734,35.440069],[32.720962,35.440097],
+          [32.721191,35.440122],[32.721299,35.44024],[32.721347,35.44044],[32.721578,35.440462],
+          [32.721553,35.440838],[32.721561,35.440938],[32.721582,35.44103],[32.721586,35.441172],
+          [32.721581,35.441251],[32.721575,35.441332],[32.721489,35.441629],[32.721597,35.441641],
+          [32.721652,35.441647],[32.721654,35.441766],[32.72167,35.441859],[32.721697,35.441965],
+          [32.721643,35.442147],[32.721614,35.442289],[32.721597,35.442401],[32.721579,35.442676],
+          [32.721507,35.442892],[32.721483,35.443053],[32.721457,35.443222],[32.721407,35.443192],
+          [32.721305,35.443158],[32.721313,35.44293],[32.721299,35.44291],[32.7211,35.442635],
+          [32.721071,35.442568],[32.721047,35.442413],[32.720911,35.442383],[32.72089,35.442202],
+          [32.720885,35.442157],[32.720784,35.441922],[32.720791,35.441836],[32.72079,35.441757],
+          [32.720786,35.441594],[32.72076,35.441293],[32.720778,35.44118],[32.720754,35.441069],
+          [32.72069,35.440921],[32.72063,35.440807],[32.720579,35.440712],[32.720559,35.440536],
+          [32.720568,35.440386],[32.720595,35.440273],[32.72063,35.44011],[32.720454,35.440014]
+        ]
+      },
+      {
+        id: "route-2",
+        name: "מסלול 2: שביל השדות הצפוני",
+        points: [
+          [32.721785,35.441245],[32.721841,35.441272],[32.721971,35.441308],[32.721994,35.441152],
+          [32.721973,35.441057],[32.722197,35.441018],[32.722296,35.441003],[32.722545,35.441008],
+          [32.722695,35.441004],[32.722804,35.44099],[32.722814,35.440839],[32.723184,35.440776],
+          [32.723421,35.440713],[32.724563,35.440408],[32.724464,35.440952],[32.724409,35.441449],
+          [32.7243,35.442029],[32.724182,35.44269],[32.724052,35.44261],[32.72308,35.442013],
+          [32.722722,35.441948],[32.72271,35.442079],[32.722689,35.442386],[32.72254,35.442838],
+          [32.722497,35.442964],[32.722458,35.443078],[32.722436,35.443155],[32.722293,35.44374],
+          [32.722593,35.443621],[32.722643,35.443656],[32.722688,35.443745],[32.722643,35.443656],
+          [32.722593,35.443621],[32.722293,35.44374],[32.722436,35.443155],[32.722458,35.443078],
+          [32.722497,35.442964],[32.72254,35.442838],[32.722689,35.442386],[32.72271,35.442079],
+          [32.722722,35.441948],[32.722804,35.44099],[32.722695,35.441004],[32.722545,35.441008],
+          [32.722296,35.441003],[32.722197,35.441018],[32.721973,35.441057],[32.721994,35.441152],
+          [32.721971,35.441308],[32.721841,35.441272],[32.721785,35.441245]
+        ]
+      },
+      {
+        id: "route-3",
+        name: "מסלול 3: סיבוב שכונתי",
+        points: [
+          [32.721242,35.441742],[32.721189,35.441818],[32.721001,35.44176],[32.72079,35.441757],
+          [32.720791,35.441836],[32.720784,35.441922],[32.720885,35.442157],[32.720911,35.442383],
+          [32.720686,35.442374],[32.720681,35.4425],[32.720624,35.44266],[32.720601,35.442728],
+          [32.720547,35.443039],[32.720553,35.443119],[32.720082,35.443],[32.71995,35.442966],
+          [32.719958,35.442593],[32.719982,35.442365],[32.720059,35.442094],[32.719765,35.441995],
+          [32.719652,35.44194],[32.71931,35.441772],[32.719259,35.44167],[32.719198,35.44156],
+          [32.719191,35.44143],[32.719166,35.44132],[32.719127,35.4413],[32.719073,35.441272],
+          [32.718928,35.4412],[32.718771,35.441141],[32.718699,35.440843],[32.718673,35.440725],
+          [32.718613,35.440524],[32.71857,35.440404],[32.718196,35.439376],[32.718079,35.439129],
+          [32.717912,35.438775],[32.717942,35.438749],[32.717967,35.438715],[32.717983,35.438675],
+          [32.71799,35.438631],[32.717989,35.438587],[32.718144,35.438482],[32.718213,35.438489],
+          [32.718313,35.438514],[32.719058,35.43891],[32.719192,35.438995],[32.719644,35.439228],
+          [32.719699,35.439256],[32.719822,35.439304],[32.720028,35.439365],[32.720183,35.439411],
+          [32.720125,35.439569],[32.72014,35.439669],[32.720292,35.439846],[32.720454,35.440014],
+          [32.72063,35.44011],[32.720734,35.440069],[32.720962,35.440097],[32.721191,35.440122],
+          [32.721299,35.44024],[32.721347,35.44044],[32.721578,35.440462],[32.721568,35.440606],
+          [32.721553,35.440838],[32.721561,35.440938],[32.721582,35.44103],[32.721586,35.441172],
+          [32.721581,35.441251],[32.721575,35.441332],[32.721489,35.441629],[32.721398,35.44164],
+          [32.721307,35.441651],[32.721242,35.441742]
+        ]
+      }
     ];
 
-    const ROUTE = [
-      [32.7202, 35.4398],
-      [32.7210, 35.4408],
-      [32.7216, 35.4416],
-      [32.7223, 35.4426],
-      [32.7214, 35.4435]
-    ];
+    const RIDE_SPEED_MPS = 15; // smooth demo speed (~15 m/s)
 
     let hazards = [
-      { id: "seed-1", cat: "pothole", label: "בור בכביש", emoji: "🚧", lat: 32.7215, lng: 35.4415, radius: 120 },
-      { id: "seed-2", cat: "dog", label: "כלב חופשי", emoji: "🐕", lat: 32.7222, lng: 35.4424, radius: 100 }
+      { id: "seed-dog", cat: "dog", label: "כלב חופשי", emoji: "🐕", lat: 32.7221, lng: 35.4422, radius: 100 },
+      { id: "seed-car", cat: "car", label: "רכב מהיר", emoji: "🚗", lat: 32.7215, lng: 35.4415, radius: 150 },
+      { id: "seed-general", cat: "general", label: "סכנה כללית", emoji: "⚠️", lat: 32.7207, lng: 35.4407, radius: 120 }
     ];
 
     let selectedCat = CATEGORIES[0];
+    let selectedRouteIdx = 0;
+    let isSheetOpen = false;
+    let hasPickedOnMap = false;
     let pendingLatLng = null;
-    let rideTimer = null;
-    let routeIdx = 0;
+    let pendingMarker = null;
+    let pendingCircle = null;
+
+    let rideRafId = null;
+    let rideLastTs = 0;
+    let rideSegIdx = 0;
+    let rideSegDist = 0;
     let gpsWatchId = null;
     let alertedIds = new Set();
+    let lastResetEpoch = null;
 
+    // --- Web Audio synthesis (unlocked on first user gesture) ---
+    let audioCtx = null;
+    let masterOut = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const comp = audioCtx.createDynamicsCompressor();
+          comp.threshold.value = -10;
+          comp.knee.value = 12;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.005;
+          comp.release.value = 0.12;
+          comp.connect(audioCtx.destination);
+          masterOut = comp;
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (_) {}
+    }
+    ["pointerdown", "touchstart", "click", "keydown"].forEach(evt => {
+      window.addEventListener(evt, unlockAudio, { passive: true });
+    });
+
+    function playHazardSound(cat) {
+      try {
+        unlockAudio();
+        if (!audioCtx || !masterOut) return;
+        const now = audioCtx.currentTime;
+
+        if (cat === "dog") {
+          // 3 clear, punchy synthesized barks (~1.3s total)
+          [0, 0.3, 0.72].forEach(offset => {
+            const t0 = now + offset;
+            const dur = 0.22;
+
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.frequency.setValueAtTime(780, t0);
+            filter.frequency.exponentialRampToValueAtTime(420, t0 + dur);
+            filter.Q.value = 1.4;
+
+            osc1.type = "sawtooth";
+            osc1.frequency.setValueAtTime(390, t0);
+            osc1.frequency.exponentialRampToValueAtTime(140, t0 + dur);
+
+            osc2.type = "triangle";
+            osc2.frequency.setValueAtTime(780, t0);
+            osc2.frequency.exponentialRampToValueAtTime(260, t0 + dur);
+
+            oscGain.gain.setValueAtTime(0.001, t0);
+            oscGain.gain.linearRampToValueAtTime(0.55, t0 + 0.02);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(oscGain);
+            oscGain.connect(masterOut);
+            osc1.start(t0);
+            osc2.start(t0);
+            osc1.stop(t0 + dur + 0.03);
+            osc2.stop(t0 + dur + 0.03);
+
+            // Crisp breathy bark attack noise
+            const bufferSize = Math.floor(audioCtx.sampleRate * 0.14);
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const nFilter = audioCtx.createBiquadFilter();
+            nFilter.type = "bandpass";
+            nFilter.frequency.setValueAtTime(950, t0);
+            nFilter.Q.value = 1.1;
+            const nGain = audioCtx.createGain();
+            nGain.gain.setValueAtTime(0.001, t0);
+            nGain.gain.linearRampToValueAtTime(0.28, t0 + 0.015);
+            nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+
+            noise.connect(nFilter);
+            nFilter.connect(nGain);
+            nGain.connect(masterOut);
+            noise.start(t0);
+            noise.stop(t0 + 0.15);
+          });
+          return;
+        }
+
+        if (cat === "car") {
+          // Clear 1.45s Doppler engine pass-by + quick double car horn
+          const dur = 1.45;
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const lp = audioCtx.createBiquadFilter();
+          const engGain = audioCtx.createGain();
+
+          osc1.type = "sawtooth";
+          osc2.type = "triangle";
+          osc1.frequency.setValueAtTime(95, now);
+          osc1.frequency.exponentialRampToValueAtTime(260, now + 0.58);
+          osc1.frequency.exponentialRampToValueAtTime(75, now + dur);
+
+          osc2.frequency.setValueAtTime(48, now);
+          osc2.frequency.exponentialRampToValueAtTime(130, now + 0.58);
+          osc2.frequency.exponentialRampToValueAtTime(38, now + dur);
+
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(300, now);
+          lp.frequency.exponentialRampToValueAtTime(2100, now + 0.58);
+          lp.frequency.exponentialRampToValueAtTime(220, now + dur);
+          lp.Q.value = 2.2;
+
+          engGain.gain.setValueAtTime(0.001, now);
+          engGain.gain.linearRampToValueAtTime(0.45, now + 0.48);
+          engGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          osc1.connect(lp);
+          osc2.connect(lp);
+          lp.connect(engGain);
+          engGain.connect(masterOut);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + dur + 0.03);
+          osc2.stop(now + dur + 0.03);
+
+          // Double short car horn ("beep-beep") for instant clarity
+          [0.24, 0.54].forEach(offset => {
+            const t0 = now + offset;
+            const hDur = 0.18;
+            const hFilter = audioCtx.createBiquadFilter();
+            hFilter.type = "bandpass";
+            hFilter.frequency.value = 950;
+            hFilter.Q.value = 1.0;
+            const hGain = audioCtx.createGain();
+            hGain.gain.setValueAtTime(0.001, t0);
+            hGain.gain.linearRampToValueAtTime(0.32, t0 + 0.02);
+            hGain.gain.setValueAtTime(0.32, t0 + hDur - 0.03);
+            hGain.gain.exponentialRampToValueAtTime(0.001, t0 + hDur);
+
+            [440, 554.37].forEach(freq => {
+              const ho = audioCtx.createOscillator();
+              ho.type = "sawtooth";
+              ho.frequency.setValueAtTime(freq, t0);
+              ho.connect(hFilter);
+              ho.start(t0);
+              ho.stop(t0 + hDur + 0.02);
+            });
+            hFilter.connect(hGain);
+            hGain.connect(masterOut);
+          });
+          return;
+        }
+
+        // Default / "general": clear, calm 4-note two-tone soft chime (~1.5s total)
+        [
+          { freq: 523.25, start: 0.0, dur: 0.36 },
+          { freq: 659.25, start: 0.30, dur: 0.38 },
+          { freq: 523.25, start: 0.72, dur: 0.36 },
+          { freq: 659.25, start: 1.02, dur: 0.46 }
+        ].forEach(note => {
+          const t0 = now + note.start;
+          const osc = audioCtx.createOscillator();
+          const overtone = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const overGain = audioCtx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(note.freq, t0);
+          overtone.type = "triangle";
+          overtone.frequency.setValueAtTime(note.freq * 2, t0);
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.36, t0 + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + note.dur);
+
+          overGain.gain.setValueAtTime(0.001, t0);
+          overGain.gain.linearRampToValueAtTime(0.08, t0 + 0.02);
+          overGain.gain.exponentialRampToValueAtTime(0.001, t0 + note.dur * 0.7);
+
+          osc.connect(gain);
+          overtone.connect(overGain);
+          gain.connect(masterOut);
+          overGain.connect(masterOut);
+
+          osc.start(t0);
+          overtone.start(t0);
+          osc.stop(t0 + note.dur + 0.03);
+          overtone.stop(t0 + note.dur + 0.03);
+        });
+      } catch (_) {}
+    }
+
+    // --- Map setup ---
     const map = L.map("map", { zoomControl: true }).setView(CENTER, 16);
 
     const esriLayer = L.tileLayer(
@@ -203,10 +541,80 @@
     esriLayer.addTo(map);
 
     const hazardLayer = L.layerGroup().addTo(map);
-    const bikeMarker = L.marker(CENTER, {
+    const routeLayer = L.layerGroup().addTo(map);
+    let routePolyline = null;
+
+    const bikeMarker = L.marker(ROUTES[0].points[0], {
       icon: L.divIcon({ className: "bike-marker", html: "🚴", iconSize: [32, 32] })
     }).addTo(map);
 
+    // --- Tap-to-place on map while report sheet is open ---
+    function updatePendingMarker() {
+      if (!isSheetOpen || !pendingLatLng) return;
+      const latlng = [pendingLatLng.lat, pendingLatLng.lng];
+      if (!pendingMarker) {
+        pendingMarker = L.marker(latlng, {
+          draggable: true,
+          zIndexOffset: 1000,
+          icon: L.divIcon({ className: "pending-marker", html: selectedCat.emoji, iconSize: [34, 34] })
+        }).addTo(map);
+        pendingMarker.on("dragend", () => {
+          pendingLatLng = pendingMarker.getLatLng();
+          hasPickedOnMap = true;
+          updatePendingMarker();
+          updatePickHint();
+        });
+      } else {
+        pendingMarker.setLatLng(latlng);
+        pendingMarker.setIcon(L.divIcon({ className: "pending-marker", html: selectedCat.emoji, iconSize: [34, 34] }));
+      }
+
+      if (!pendingCircle) {
+        pendingCircle = L.circle(latlng, {
+          radius: selectedCat.radius,
+          color: "#0f766e",
+          weight: 2,
+          dashArray: "6, 6",
+          fillColor: "#5eead4",
+          fillOpacity: 0.2
+        }).addTo(map);
+      } else {
+        pendingCircle.setLatLng(latlng);
+        pendingCircle.setRadius(selectedCat.radius);
+      }
+    }
+
+    function clearPendingMarker() {
+      if (pendingMarker) {
+        map.removeLayer(pendingMarker);
+        pendingMarker = null;
+      }
+      if (pendingCircle) {
+        map.removeLayer(pendingCircle);
+        pendingCircle = null;
+      }
+    }
+
+    function updatePickHint() {
+      const el = document.getElementById("pick-hint");
+      if (hasPickedOnMap && pendingLatLng) {
+        el.className = "pick-hint picked";
+        el.textContent = `✅ מיקום נבחר (${pendingLatLng.lat.toFixed(4)}, ${pendingLatLng.lng.toFixed(4)}) — לחץ על המפה לשינוי`;
+      } else {
+        el.className = "pick-hint";
+        el.textContent = "📍 לחץ על המפה לבחירת מיקום";
+      }
+    }
+
+    map.on("click", e => {
+      if (!isSheetOpen) return;
+      pendingLatLng = e.latlng;
+      hasPickedOnMap = true;
+      updatePendingMarker();
+      updatePickHint();
+    });
+
+    // --- Categories UI ---
     function renderCats() {
       const grid = document.getElementById("cat-grid");
       grid.innerHTML = "";
@@ -214,25 +622,83 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "cat-btn" + (c.id === selectedCat.id ? " selected" : "");
-        b.innerHTML = `<span style="font-size:1.3rem">${c.emoji}</span><span>${c.label}</span>`;
-        b.onclick = () => { selectedCat = c; renderCats(); };
+        b.innerHTML = `<span style="font-size:1.45rem">${c.emoji}</span><span>${c.label}</span><span class="cat-radius">${c.radius} מ׳</span>`;
+        b.onclick = () => {
+          selectedCat = c;
+          renderCats();
+          updatePendingMarker();
+        };
         grid.appendChild(b);
       });
     }
     renderCats();
 
+    // --- Routes UI & dashed polyline ---
+    function renderRouteSelector() {
+      const bar = document.getElementById("route-bar");
+      bar.innerHTML = '<span class="route-bar-label">מסלול:</span>';
+      ROUTES.forEach((r, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "route-btn" + (idx === selectedRouteIdx ? " active" : "");
+        b.textContent = r.name;
+        b.onclick = () => selectRoute(idx);
+        bar.appendChild(b);
+      });
+    }
+
+    function drawActiveRoute(fit = false) {
+      routeLayer.clearLayers();
+      const route = ROUTES[selectedRouteIdx];
+      routePolyline = L.polyline(route.points, {
+        color: "#0f766e",
+        weight: 4,
+        dashArray: "8, 8",
+        opacity: 0.85
+      }).addTo(routeLayer);
+      if (fit && routePolyline) {
+        map.fitBounds(routePolyline.getBounds(), { padding: [36, 36], maxZoom: 17 });
+      }
+    }
+
+    function selectRoute(idx) {
+      selectedRouteIdx = idx;
+      rideSegIdx = 0;
+      rideSegDist = 0;
+      alertedIds.clear();
+      renderRouteSelector();
+      drawActiveRoute(true);
+      const startPt = ROUTES[selectedRouteIdx].points[0];
+      bikeMarker.setLatLng(startPt);
+      if (rideRafId !== null) {
+        rideLastTs = performance.now();
+      }
+    }
+
+    renderRouteSelector();
+    drawActiveRoute(false);
+
+    // --- Hazards rendering & proximity ---
+    function getHazardRadius(h) {
+      return Number(h.radius) || (CATEGORY_MAP[h.cat] ? CATEGORY_MAP[h.cat].radius : 120);
+    }
+
     function renderHazards() {
       hazardLayer.clearLayers();
       hazards.forEach(h => {
+        const radius = getHazardRadius(h);
+        const catInfo = CATEGORY_MAP[h.cat];
+        const emoji = h.emoji || (catInfo ? catInfo.emoji : "⚠️");
+        const label = h.label || (catInfo ? catInfo.label : "סכנה כללית");
         L.circle([h.lat, h.lng], {
-          radius: h.radius || 120,
+          radius,
           color: "#dc2626",
           fillColor: "#fca5a5",
           fillOpacity: 0.25
         }).addTo(hazardLayer);
         L.marker([h.lat, h.lng], {
-          icon: L.divIcon({ className: "bike-marker", html: h.emoji || "⚠️", iconSize: [28, 28] })
-        }).bindPopup(`<b>${h.emoji} ${h.label}</b><br>רדיוס: ${h.radius} מ׳`).addTo(hazardLayer);
+          icon: L.divIcon({ className: "bike-marker", html: emoji, iconSize: [28, 28] })
+        }).bindPopup(`<b>${emoji} ${label}</b><br>רדיוס: ${radius} מ׳`).addTo(hazardLayer);
       });
     }
 
@@ -240,31 +706,23 @@
       const R = 6371000;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function beep() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        osc.type = "triangle";
-        osc.frequency.value = 740;
-        osc.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.18);
-      } catch (_) {}
     }
 
     function checkProximity(lat, lng) {
       bikeMarker.setLatLng([lat, lng]);
       hazards.forEach(h => {
+        const radius = getHazardRadius(h);
         const d = distanceMeters(lat, lng, h.lat, h.lng);
-        if (d <= (h.radius || 120) && !alertedIds.has(h.id)) {
+        if (d <= radius && !alertedIds.has(h.id)) {
           alertedIds.add(h.id);
-          document.getElementById("alert-text").textContent = `${h.emoji} זהירות! ${h.label} (${Math.round(d)} מ׳)`;
+          const catInfo = CATEGORY_MAP[h.cat];
+          const emoji = h.emoji || (catInfo ? catInfo.emoji : "⚠️");
+          const label = h.label || (catInfo ? catInfo.label : "סכנה כללית");
+          document.getElementById("alert-text").textContent = `${emoji} זהירות! ${label} (${Math.round(d)} מ׳)`;
           document.getElementById("alert-banner").classList.add("show");
-          beep();
+          playHazardSound(h.cat || "general");
         }
       });
     }
@@ -274,31 +732,41 @@
     }
 
     function openSheet() {
+      isSheetOpen = true;
+      hasPickedOnMap = false;
       pendingLatLng = map.getCenter();
+      document.getElementById("map").classList.add("picking");
       document.getElementById("report-sheet").classList.add("open");
+      updatePendingMarker();
+      updatePickHint();
     }
+
     function closeSheet() {
+      isSheetOpen = false;
+      hasPickedOnMap = false;
+      document.getElementById("map").classList.remove("picking");
       document.getElementById("report-sheet").classList.remove("open");
+      clearPendingMarker();
     }
 
     async function submitHazard() {
-      const radius = Number(document.getElementById("rad-input").value) || 120;
+      const target = pendingLatLng || map.getCenter();
       const item = {
         id: "h-" + Date.now(),
         cat: selectedCat.id,
         label: selectedCat.label,
         emoji: selectedCat.emoji,
-        lat: pendingLatLng.lat,
-        lng: pendingLatLng.lng,
-        radius
+        lat: target.lat,
+        lng: target.lng,
+        radius: selectedCat.radius
       };
       hazards.push(item);
       renderHazards();
       closeSheet();
 
-      if (FIREBASE_DB_URL) {
+      if (DB_BASE) {
         try {
-          await fetch(`${FIREBASE_DB_URL.replace(/\/$/, "")}/hazards/${item.id}.json`, {
+          await fetch(`${DB_BASE}/hazards/${item.id}.json`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(item)
@@ -307,18 +775,44 @@
       }
     }
 
+    // --- Firebase REST sync (hazards + meta/resetEpoch) ---
+    function handleResetEpoch(rawEpoch) {
+      const epoch = Number(rawEpoch) || 0;
+      if (lastResetEpoch === null) {
+        lastResetEpoch = epoch;
+        return;
+      }
+      if (epoch > lastResetEpoch) {
+        lastResetEpoch = epoch;
+        alertedIds.clear();
+        dismissAlert();
+      }
+    }
+
     async function syncFirebase() {
       const pill = document.getElementById("sync-pill");
-      if (!FIREBASE_DB_URL) {
+      if (!DB_BASE) {
         pill.textContent = "מצב מקומי";
+        handleResetEpoch(localStorage.getItem("kfarKamaResetEpoch"));
         return;
       }
       try {
-        const res = await fetch(`${FIREBASE_DB_URL.replace(/\/$/, "")}/hazards.json`);
-        if (!res.ok) throw new Error(res.status);
-        const data = await res.json();
-        hazards = data ? Object.values(data) : [];
+        const [hazRes, epochRes] = await Promise.all([
+          fetch(`${DB_BASE}/hazards.json`),
+          fetch(`${DB_BASE}/meta/resetEpoch.json`)
+        ]);
+        if (!hazRes.ok) throw new Error(hazRes.status);
+        const data = await hazRes.json();
+        hazards = data
+          ? Object.entries(data).map(([key, val]) => ({ id: key, ...val }))
+          : [];
         renderHazards();
+
+        if (epochRes.ok) {
+          const epochVal = await epochRes.json();
+          handleResetEpoch(epochVal);
+        }
+
         pill.textContent = "מסונכרן (Firebase)";
         pill.className = "pill live";
       } catch (_) {
@@ -327,12 +821,62 @@
       }
     }
 
+    // --- Smooth requestAnimationFrame ride simulation ---
+    function stopRide() {
+      if (rideRafId !== null) {
+        cancelAnimationFrame(rideRafId);
+        rideRafId = null;
+      }
+      document.getElementById("ride-btn").classList.remove("ride-on");
+    }
+
+    function stepRide(ts) {
+      if (rideRafId === null) return;
+      const dt = Math.min((ts - rideLastTs) / 1000, 0.1);
+      rideLastTs = ts;
+
+      const pts = ROUTES[selectedRouteIdx].points;
+      const segCount = pts.length - 1;
+      if (segCount < 1) {
+        stopRide();
+        return;
+      }
+
+      rideSegDist += RIDE_SPEED_MPS * dt;
+
+      let p1 = pts[rideSegIdx];
+      let p2 = pts[rideSegIdx + 1];
+      let segLen = distanceMeters(p1[0], p1[1], p2[0], p2[1]);
+
+      while (segLen > 0 && rideSegDist >= segLen) {
+        rideSegDist -= segLen;
+        rideSegIdx = (rideSegIdx + 1) % segCount;
+        if (rideSegIdx === 0) {
+          alertedIds.clear();
+        }
+        p1 = pts[rideSegIdx];
+        p2 = pts[rideSegIdx + 1];
+        segLen = distanceMeters(p1[0], p1[1], p2[0], p2[1]);
+      }
+
+      const t = segLen > 0 ? rideSegDist / segLen : 0;
+      const lat = p1[0] + (p2[0] - p1[0]) * t;
+      const lng = p1[1] + (p2[1] - p1[1]) * t;
+
+      checkProximity(lat, lng);
+
+      if (!map.getBounds().pad(-0.18).contains([lat, lng])) {
+        map.panTo([lat, lng], { animate: true, duration: 0.35 });
+      }
+
+      rideRafId = requestAnimationFrame(stepRide);
+    }
+
     function toggleRide() {
+      unlockAudio();
       const btn = document.getElementById("ride-btn");
-      if (rideTimer) {
-        clearInterval(rideTimer);
-        rideTimer = null;
-        btn.classList.remove("ride-on");
+      if (rideRafId !== null) {
+        stopRide();
         return;
       }
       if (gpsWatchId !== null) {
@@ -341,17 +885,19 @@
       }
       btn.classList.add("ride-on");
       alertedIds.clear();
-      rideTimer = setInterval(() => {
-        const [lat, lng] = ROUTE[routeIdx % ROUTE.length];
-        routeIdx++;
-        map.panTo([lat, lng]);
-        checkProximity(lat, lng);
-      }, 1500);
+      rideSegIdx = 0;
+      rideSegDist = 0;
+      drawActiveRoute(true);
+      const startPt = ROUTES[selectedRouteIdx].points[0];
+      checkProximity(startPt[0], startPt[1]);
+      rideLastTs = performance.now();
+      rideRafId = requestAnimationFrame(stepRide);
     }
 
     function useRealGPS() {
+      unlockAudio();
       if (!navigator.geolocation) return alert("הדפדפן לא תומך ב-GPS");
-      if (rideTimer) toggleRide();
+      if (rideRafId !== null) stopRide();
       gpsWatchId = navigator.geolocation.watchPosition(
         pos => {
           const { latitude, longitude } = pos.coords;
@@ -365,7 +911,7 @@
 
     function exportKML() {
       const placemarks = hazards.map(h =>
-        `<Placemark><name>${h.emoji} ${h.label}</name><Point><coordinates>${h.lng},${h.lat},0</coordinates></Point></Placemark>`
+        `<Placemark><name>${h.emoji || "⚠️"} ${h.label || "סכנה"}</name><Point><coordinates>${h.lng},${h.lat},0</coordinates></Point></Placemark>`
       ).join("");
       const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${placemarks}</Document></kml>`;
       const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
