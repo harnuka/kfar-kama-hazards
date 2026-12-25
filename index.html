@@ -67,19 +67,50 @@
       border-radius: 18px;
       padding: 12px 14px;
       display: none;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 10px;
       z-index: 900;
-      box-shadow: 0 10px 25px rgba(220,38,38,0.22);
+      box-shadow: 0 10px 25px rgba(220,38,38,0.24);
       font-weight: 700;
     }
     #alert-banner.show { display: flex; }
+    .alert-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .alert-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .alert-title { font-size: 0.98rem; font-weight: 800; }
+    .alert-sub { font-size: 0.8rem; font-weight: 500; color: #991b1b; }
+    .alert-close {
+      padding: 4px 8px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      background: rgba(127,29,29,0.1);
+      color: #7f1d1d;
+      flex-direction: row;
+    }
+    .alert-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .alert-btn {
+      flex-direction: row;
+      justify-content: center;
+      padding: 9px 10px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .alert-btn.confirm { background: #16a34a; color: #fff; }
+    .alert-btn.gone { background: #fff; color: #b91c1c; border: 1.5px solid #fca5a5; }
     .bottom-dock {
       background: var(--card);
       box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
       z-index: 500;
-      padding: 8px 12px 12px;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -87,53 +118,53 @@
     .route-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
+      gap: 8px;
+      width: 100%;
     }
     .route-bar-label {
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       font-weight: 700;
       color: var(--muted);
       white-space: nowrap;
+      flex-shrink: 0;
     }
-    .route-btn {
+    .route-select {
       flex: 1;
       min-width: 0;
-      flex-direction: row;
-      justify-content: center;
-      padding: 7px 10px;
-      border-radius: 12px;
-      font-size: 0.78rem;
-      background: #f1f5f9;
-      color: var(--ink);
-      border: 2px solid transparent;
-      white-space: nowrap;
-    }
-    .route-btn.active {
-      background: #ccfbf1;
-      border-color: var(--accent);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
       color: #115e59;
+      background: #f0fdfa;
+      border: 2px solid #99f6e4;
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      outline: none;
+      text-overflow: ellipsis;
     }
+    .route-select:focus { border-color: var(--accent); }
     .controls {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
     }
     button {
       font-family: inherit;
       border: none;
       border-radius: 16px;
-      padding: 10px 6px;
+      padding: 9px 4px;
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: 3px;
       background: #eef2f7;
       color: var(--ink);
+      min-width: 0;
     }
     button.primary { background: var(--danger); color: #fff; }
     button.ride-on { background: var(--accent); color: #fff; }
@@ -189,20 +220,32 @@
     </div>
   </header>
 
-  <div id="alert-banner">
-    <span id="alert-text">זהירות! סכנה קרובה</span>
-    <button style="padding:6px 10px;font-size:0.8rem;" onclick="dismissAlert()">הבנתי</button>
+  <div id="alert-banner" role="alert">
+    <div class="alert-top">
+      <div class="alert-main">
+        <div id="alert-text" class="alert-title">זהירות! סכנה קרובה</div>
+        <div class="alert-sub">האם הסכנה עדיין שם?</div>
+      </div>
+      <button class="alert-close" type="button" aria-label="סגור" onclick="dismissAlert()">✕</button>
+    </div>
+    <div class="alert-actions">
+      <button class="alert-btn confirm" type="button" onclick="confirmAlertHazard()">✅ עדיין שם</button>
+      <button class="alert-btn gone" type="button" onclick="deleteAlertHazard()">🧹 כבר לא שם</button>
+    </div>
   </div>
 
   <div id="map"></div>
 
   <div class="bottom-dock">
-    <div class="route-bar" id="route-bar" aria-label="בחירת מסלול רכיבה"></div>
+    <div class="route-bar">
+      <label for="route-select" class="route-bar-label">🛣️ מסלול:</label>
+      <select id="route-select" class="route-select" aria-label="בחירת מסלול רכיבה"></select>
+    </div>
     <div class="controls">
-      <button class="primary" onclick="openSheet()"><span>➕</span>דווח סכנה</button>
-      <button id="ride-btn" onclick="toggleRide()"><span>🚲</span>סימולציית רכיבה</button>
-      <button onclick="useRealGPS()"><span>📍</span>GPS שלי</button>
-      <button onclick="exportKML()"><span>🗺️</span>ייצוא KML</button>
+      <button class="primary" onclick="openSheet()"><span>➕</span><span>דווח סכנה</span></button>
+      <button id="ride-btn" onclick="toggleRide()"><span>▶️</span><span>הפעל רכיבה</span></button>
+      <button onclick="useRealGPS()"><span>📍</span><span>GPS שלי</span></button>
+      <button onclick="exportKML()"><span>🗺️</span><span>ייצוא KML</span></button>
     </div>
   </div>
 
@@ -255,49 +298,88 @@
         id: "route-2",
         name: "מסלול 2: שביל השדות הצפוני",
         points: [
-          [32.721785,35.441245],[32.721841,35.441272],[32.721971,35.441308],[32.721994,35.441152],
-          [32.721973,35.441057],[32.722197,35.441018],[32.722296,35.441003],[32.722545,35.441008],
-          [32.722695,35.441004],[32.722804,35.44099],[32.722814,35.440839],[32.723184,35.440776],
-          [32.723421,35.440713],[32.724563,35.440408],[32.724464,35.440952],[32.724409,35.441449],
-          [32.7243,35.442029],[32.724182,35.44269],[32.724052,35.44261],[32.72308,35.442013],
-          [32.722722,35.441948],[32.72271,35.442079],[32.722689,35.442386],[32.72254,35.442838],
-          [32.722497,35.442964],[32.722458,35.443078],[32.722436,35.443155],[32.722293,35.44374],
-          [32.722593,35.443621],[32.722643,35.443656],[32.722688,35.443745],[32.722643,35.443656],
-          [32.722593,35.443621],[32.722293,35.44374],[32.722436,35.443155],[32.722458,35.443078],
-          [32.722497,35.442964],[32.72254,35.442838],[32.722689,35.442386],[32.72271,35.442079],
-          [32.722722,35.441948],[32.722804,35.44099],[32.722695,35.441004],[32.722545,35.441008],
-          [32.722296,35.441003],[32.722197,35.441018],[32.721973,35.441057],[32.721994,35.441152],
-          [32.721971,35.441308],[32.721841,35.441272],[32.721785,35.441245]
+          [32.724539,35.437923],[32.724597,35.437957],[32.725313,35.437722],[32.725349,35.437698],
+          [32.725365,35.437665],[32.72539,35.437802],[32.725413,35.437849],[32.725455,35.437863],
+          [32.725715,35.437779],[32.72604,35.437678],[32.726141,35.437604],[32.726834,35.438746],
+          [32.726937,35.438934],[32.727008,35.439096],[32.727061,35.439232],[32.727107,35.439376],
+          [32.72712,35.439494],[32.727119,35.439561],[32.727109,35.439651],[32.727085,35.439675],
+          [32.727066,35.439705],[32.727053,35.43974],[32.727048,35.439777],[32.72705,35.439815],
+          [32.727059,35.43985],[32.727074,35.439882],[32.727095,35.439909],[32.72712,35.439929],
+          [32.727149,35.439942],[32.727193,35.439999],[32.727233,35.440086],[32.727249,35.440145],
+          [32.727267,35.440235],[32.727281,35.440441],[32.72728,35.440637],[32.727269,35.440786],
+          [32.727249,35.440953],[32.727224,35.441099],[32.727218,35.441128],[32.727194,35.441237],
+          [32.727168,35.441344],[32.727125,35.441504],[32.727077,35.441636],[32.727021,35.441792],
+          [32.726976,35.44189],[32.726933,35.441982],[32.72687,35.442074],[32.726715,35.442281],
+          [32.726643,35.442386],[32.726615,35.442444],[32.72658,35.442515],[32.726525,35.442634],
+          [32.726468,35.442773],[32.726428,35.442921],[32.726398,35.443131],[32.726356,35.443434],
+          [32.726328,35.44374],[32.726313,35.444084],[32.726298,35.444343],[32.726279,35.444479],
+          [32.726251,35.444657],[32.726203,35.444824],[32.726147,35.444966],[32.726085,35.445098],
+          [32.726028,35.445204],[32.725967,35.445307],[32.72596,35.44532],[32.725704,35.445762],
+          [32.725498,35.446057],[32.725432,35.446137],[32.72534,35.446035],[32.725096,35.445593],
+          [32.724863,35.445224],[32.724444,35.444673],[32.724373,35.444692],[32.724328,35.444845],
+          [32.724243,35.44498],[32.724143,35.445097],[32.723603,35.445433],[32.723481,35.445488],
+          [32.723442,35.4455],[32.723194,35.445519],[32.722934,35.445506],[32.72263,35.445399],
+          [32.72224,35.445188],[32.721928,35.444905],[32.722125,35.444358],[32.722293,35.44374],
+          [32.722436,35.443155],[32.722458,35.443078],[32.722497,35.442964],[32.72254,35.442838],
+          [32.722667,35.442855],[32.722823,35.442908],[32.722912,35.44302],[32.722981,35.443197],
+          [32.72308,35.443418],[32.723924,35.444733],[32.723576,35.444961],[32.723437,35.444529],
+          [32.72308,35.443418],[32.722981,35.443197],[32.722912,35.44302],[32.722823,35.442908],
+          [32.722667,35.442855],[32.72254,35.442838],[32.722689,35.442386],[32.72271,35.442079],
+          [32.722722,35.441948],[32.722804,35.44099],[32.722814,35.440839],[32.72279,35.440502],
+          [32.722773,35.440351],[32.722759,35.440218],[32.722718,35.440088],[32.722688,35.43999],
+          [32.722694,35.439947],[32.722687,35.439903],[32.722668,35.439865],[32.722671,35.439729],
+          [32.722689,35.439595],[32.722703,35.439566],[32.722714,35.439541],[32.722784,35.439391],
+          [32.723075,35.438809],[32.723359,35.438322],[32.723664,35.43789],[32.723901,35.438055],
+          [32.72398,35.438011],[32.724218,35.437938],[32.724433,35.437849],[32.724488,35.437862],
+          [32.724539,35.437923]
         ]
       },
       {
         id: "route-3",
         name: "מסלול 3: סיבוב שכונתי",
         points: [
-          [32.721242,35.441742],[32.721189,35.441818],[32.721001,35.44176],[32.72079,35.441757],
-          [32.720791,35.441836],[32.720784,35.441922],[32.720885,35.442157],[32.720911,35.442383],
-          [32.720686,35.442374],[32.720681,35.4425],[32.720624,35.44266],[32.720601,35.442728],
-          [32.720547,35.443039],[32.720553,35.443119],[32.720082,35.443],[32.71995,35.442966],
-          [32.719958,35.442593],[32.719982,35.442365],[32.720059,35.442094],[32.719765,35.441995],
-          [32.719652,35.44194],[32.71931,35.441772],[32.719259,35.44167],[32.719198,35.44156],
-          [32.719191,35.44143],[32.719166,35.44132],[32.719127,35.4413],[32.719073,35.441272],
-          [32.718928,35.4412],[32.718771,35.441141],[32.718699,35.440843],[32.718673,35.440725],
-          [32.718613,35.440524],[32.71857,35.440404],[32.718196,35.439376],[32.718079,35.439129],
+          [32.718907,35.444059],[32.718852,35.443938],[32.718794,35.443798],[32.718756,35.443678],
+          [32.718726,35.443568],[32.718712,35.443507],[32.718703,35.443454],[32.718545,35.44347],
+          [32.71847,35.443477],[32.718359,35.443477],[32.71816,35.443459],[32.718114,35.443453],
+          [32.717975,35.443437],[32.717583,35.443497],[32.716982,35.443603],[32.716713,35.443641],
+          [32.716101,35.443728],[32.715471,35.44405],[32.715169,35.444201],[32.714831,35.444212],
+          [32.714451,35.444206],[32.714266,35.444222],[32.714212,35.444131],[32.71414,35.443917],
+          [32.714334,35.44367],[32.714515,35.443493],[32.714804,35.443214],[32.715034,35.442988],
+          [32.715453,35.442785],[32.715846,35.442629],[32.715901,35.442515],[32.715883,35.44215],
+          [32.715711,35.442162],[32.715708,35.442082],[32.715711,35.442162],[32.715883,35.44215],
+          [32.715901,35.442515],[32.715819,35.442516],[32.715721,35.442511],[32.715638,35.442495],
+          [32.715569,35.442467],[32.715513,35.442422],[32.715457,35.442359],[32.715416,35.442293],
+          [32.715387,35.442228],[32.715373,35.442152],[32.715364,35.442065],[32.715365,35.441962],
+          [32.715386,35.441775],[32.715411,35.441624],[32.715446,35.441493],[32.715484,35.441368],
+          [32.715533,35.441258],[32.715594,35.441157],[32.715652,35.441076],[32.71571,35.441021],
+          [32.715721,35.44101],[32.715847,35.44091],[32.715855,35.440903],[32.716558,35.440308],
+          [32.716605,35.440269],[32.716897,35.440045],[32.717001,35.440005],[32.71707,35.439989],
+          [32.717172,35.439973],[32.717194,35.439978],[32.717217,35.439978],[32.717303,35.440019],
+          [32.717369,35.440062],[32.717442,35.440127],[32.717637,35.440359],[32.71769,35.440422],
+          [32.717755,35.440488],[32.71782,35.440532],[32.717886,35.440565],[32.717947,35.440587],
+          [32.717959,35.440591],[32.718042,35.440603],[32.718118,35.440598],[32.718228,35.440581],
+          [32.718316,35.440539],[32.71857,35.440404],[32.718196,35.439376],[32.718079,35.439129],
           [32.717912,35.438775],[32.717942,35.438749],[32.717967,35.438715],[32.717983,35.438675],
-          [32.71799,35.438631],[32.717989,35.438587],[32.718144,35.438482],[32.718213,35.438489],
-          [32.718313,35.438514],[32.719058,35.43891],[32.719192,35.438995],[32.719644,35.439228],
-          [32.719699,35.439256],[32.719822,35.439304],[32.720028,35.439365],[32.720183,35.439411],
-          [32.720125,35.439569],[32.72014,35.439669],[32.720292,35.439846],[32.720454,35.440014],
-          [32.72063,35.44011],[32.720734,35.440069],[32.720962,35.440097],[32.721191,35.440122],
-          [32.721299,35.44024],[32.721347,35.44044],[32.721578,35.440462],[32.721568,35.440606],
-          [32.721553,35.440838],[32.721561,35.440938],[32.721582,35.44103],[32.721586,35.441172],
-          [32.721581,35.441251],[32.721575,35.441332],[32.721489,35.441629],[32.721398,35.44164],
-          [32.721307,35.441651],[32.721242,35.441742]
+          [32.71799,35.438631],[32.717989,35.438587],[32.718144,35.438482],[32.71805,35.438341],
+          [32.717816,35.438213],[32.717734,35.438126],[32.717622,35.437731],[32.71767,35.437443],
+          [32.717582,35.437059],[32.717805,35.43713],[32.717903,35.437456],[32.718213,35.438489],
+          [32.718144,35.438482],[32.717936,35.438478],[32.717906,35.438456],[32.717873,35.438442],
+          [32.717838,35.438437],[32.717803,35.438443],[32.71777,35.438457],[32.717741,35.438481],
+          [32.71772,35.438507],[32.717704,35.438538],[32.717693,35.438572],[32.717688,35.438608],
+          [32.71769,35.438644],[32.717698,35.43868],[32.717711,35.438712],[32.71773,35.438741],
+          [32.717753,35.438765],[32.71778,35.438783],[32.717809,35.438793],[32.71784,35.438797],
+          [32.717877,35.438791],[32.717912,35.438775],[32.718079,35.439129],[32.718196,35.439376],
+          [32.71857,35.440404],[32.718613,35.440524],[32.718673,35.440725],[32.718699,35.440843],
+          [32.718771,35.441141],[32.718824,35.441417],[32.718852,35.441617],[32.718865,35.441766],
+          [32.718872,35.441869],[32.718871,35.44197],[32.718866,35.442065],[32.718858,35.442145],
+          [32.718727,35.442882],[32.718707,35.443041],[32.718695,35.443179],[32.718691,35.443293],
+          [32.718694,35.443377],[32.718703,35.443454],[32.718712,35.443507],[32.718726,35.443568],
+          [32.718756,35.443678],[32.718794,35.443798],[32.718852,35.443938],[32.718907,35.444059]
         ]
       }
     ];
 
-    const RIDE_SPEED_MPS = 15; // smooth demo speed (~15 m/s)
+    const RIDE_SPEED_MPS = 18; // smooth demo speed (~18 m/s)
 
     let hazards = [
       { id: "seed-dog", cat: "dog", label: "כלב חופשי", emoji: "🐕", lat: 32.7221, lng: 35.4422, radius: 100 },
@@ -319,6 +401,7 @@
     let rideSegDist = 0;
     let gpsWatchId = null;
     let alertedIds = new Set();
+    let activeAlertHazardId = null;
     let lastResetEpoch = null;
 
     // --- Web Audio synthesis (unlocked on first user gesture) ---
@@ -635,16 +718,16 @@
 
     // --- Routes UI & dashed polyline ---
     function renderRouteSelector() {
-      const bar = document.getElementById("route-bar");
-      bar.innerHTML = '<span class="route-bar-label">מסלול:</span>';
+      const sel = document.getElementById("route-select");
+      sel.innerHTML = "";
       ROUTES.forEach((r, idx) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "route-btn" + (idx === selectedRouteIdx ? " active" : "");
-        b.textContent = r.name;
-        b.onclick = () => selectRoute(idx);
-        bar.appendChild(b);
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = r.name;
+        if (idx === selectedRouteIdx) opt.selected = true;
+        sel.appendChild(opt);
       });
+      sel.onchange = () => selectRoute(Number(sel.value));
     }
 
     function drawActiveRoute(fit = false) {
@@ -696,9 +779,10 @@
           fillColor: "#fca5a5",
           fillOpacity: 0.25
         }).addTo(hazardLayer);
+        const confirmLine = h.confirmCount ? `<br>אושר: ${h.confirmCount} פעמים` : "";
         L.marker([h.lat, h.lng], {
           icon: L.divIcon({ className: "bike-marker", html: emoji, iconSize: [28, 28] })
-        }).bindPopup(`<b>${emoji} ${label}</b><br>רדיוס: ${radius} מ׳`).addTo(hazardLayer);
+        }).bindPopup(`<b>${emoji} ${label}</b><br>רדיוס: ${radius} מ׳${confirmLine}`).addTo(hazardLayer);
       });
     }
 
@@ -717,6 +801,7 @@
         const d = distanceMeters(lat, lng, h.lat, h.lng);
         if (d <= radius && !alertedIds.has(h.id)) {
           alertedIds.add(h.id);
+          activeAlertHazardId = h.id;
           const catInfo = CATEGORY_MAP[h.cat];
           const emoji = h.emoji || (catInfo ? catInfo.emoji : "⚠️");
           const label = h.label || (catInfo ? catInfo.label : "סכנה כללית");
@@ -728,7 +813,43 @@
     }
 
     function dismissAlert() {
+      activeAlertHazardId = null;
       document.getElementById("alert-banner").classList.remove("show");
+    }
+
+    async function confirmAlertHazard() {
+      const id = activeAlertHazardId;
+      dismissAlert();
+      if (!id) return;
+      const h = hazards.find(item => item.id === id);
+      if (!h) return;
+      h.confirmCount = (Number(h.confirmCount) || 0) + 1;
+      h.confirmedAt = Date.now();
+      renderHazards();
+      if (DB_BASE) {
+        try {
+          await fetch(`${DB_BASE}/hazards/${encodeURIComponent(id)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(h)
+          });
+        } catch (_) {}
+      }
+    }
+
+    async function deleteAlertHazard() {
+      const id = activeAlertHazardId;
+      dismissAlert();
+      if (!id) return;
+      hazards = hazards.filter(item => item.id !== id);
+      renderHazards();
+      if (DB_BASE) {
+        try {
+          await fetch(`${DB_BASE}/hazards/${encodeURIComponent(id)}.json`, {
+            method: "DELETE"
+          });
+        } catch (_) {}
+      }
     }
 
     function openSheet() {
@@ -822,12 +943,23 @@
     }
 
     // --- Smooth requestAnimationFrame ride simulation ---
+    function updateRideButton(isPlaying) {
+      const btn = document.getElementById("ride-btn");
+      if (isPlaying) {
+        btn.classList.add("ride-on");
+        btn.innerHTML = '<span>⏹️</span><span>עצור רכיבה</span>';
+      } else {
+        btn.classList.remove("ride-on");
+        btn.innerHTML = '<span>▶️</span><span>הפעל רכיבה</span>';
+      }
+    }
+
     function stopRide() {
       if (rideRafId !== null) {
         cancelAnimationFrame(rideRafId);
         rideRafId = null;
       }
-      document.getElementById("ride-btn").classList.remove("ride-on");
+      updateRideButton(false);
     }
 
     function stepRide(ts) {
@@ -874,7 +1006,6 @@
 
     function toggleRide() {
       unlockAudio();
-      const btn = document.getElementById("ride-btn");
       if (rideRafId !== null) {
         stopRide();
         return;
@@ -883,7 +1014,7 @@
         navigator.geolocation.clearWatch(gpsWatchId);
         gpsWatchId = null;
       }
-      btn.classList.add("ride-on");
+      updateRideButton(true);
       alertedIds.clear();
       rideSegIdx = 0;
       rideSegDist = 0;
